@@ -1,0 +1,73 @@
+# PulsarOS Role Manifest — database
+# Schema: ../../sdk/schemas/role-manifest.schema.json
+# Description: Activates database server role on a compatible edition.
+#              Installs PostgreSQL, configures sysctl, firewall, and backup client.
+
+name: database
+version: "1.0"
+description: "PostgreSQL database server role. Tunes kernel parameters, configures nftables, installs backup tooling."
+
+edition_compatibility:
+  - server
+
+# Required profile minimum version
+profile_min_version: "26.04"
+
+packages:
+  include:
+    - postgresql
+    - postgresql-contrib
+    - backup-client            # e.g. pgBackRest or Barman client
+    - monitoring-agent-db      # Prometheus postgres_exporter
+  optional:
+    - pgbouncer                # connection pooler
+    - pg-activity              # CLI top-like monitor
+
+services:
+  enable:
+    - postgresql
+    - backup-client
+    - monitoring-agent-db
+  disable: []
+
+# Kernel and system tuning
+sysctl:
+  vm.swappiness: 10
+  vm.dirty_ratio: 15
+  vm.dirty_background_ratio: 5
+  kernel.shmmax: 536870912    # 512 MB, increase for production
+  kernel.shmall: 131072
+  net.core.somaxconn: 65535
+  net.ipv4.tcp_keepalive_time: 300
+
+limits:
+  postgres:
+    nofile: 65536
+    nproc: 65536
+
+firewall:
+  allow:
+    - 5432/tcp                 # PostgreSQL default port
+  deny_others: false           # additive, does not reset existing rules
+
+storage:
+  recommended_fs: xfs
+  data_dir_hint: /var/lib/postgresql
+  # NOTE: actual partition layout defined in image manifest or via installer
+
+monitoring:
+  exporters:
+    - name: postgres_exporter
+      port: 9187
+      metrics_path: /metrics
+
+firstboot_integration:
+  tasks:
+    - db-init                  # initdb if data dir is empty
+    - db-user-create           # create app user from seed if provided
+    - db-backup-config         # configure backup client from seed
+
+seed_schema:
+  postgres_superuser_password: string   # required if db-user-create enabled
+  backup_target_uri: string             # optional backup destination
+  extra_config_lines: []                # appended to postgresql.conf

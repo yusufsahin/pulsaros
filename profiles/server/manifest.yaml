@@ -1,0 +1,139 @@
+# PulsarOS Server — x86_64 Minimal Server Profile Manifest
+# Schema: ../../sdk/schemas/image-manifest.schema.json
+# Edition: server
+# Target: Database servers, file servers, infra nodes, VM hosts, application servers
+
+name: server-minimal-x86_64
+version: "26.10"
+base: core
+profile: server
+arch: x86_64
+channel: lts
+
+filesystem:
+  mode: mutable
+  # Traditional mutable root for maximum compatibility
+  # Atomic variant planned for future phase (see ADR-003)
+  partitions:
+    boot: 512M
+    boot_efi: 256M
+    root: 20G
+    var: 10G
+    home: 5G
+    swap: auto   # 2x RAM up to 8G
+
+packages:
+  include:
+    - pulsar-update-agent
+    - pulsar-firstboot
+    - pulsar-recovery-tools
+    - openssh-server
+    - chrony
+    - nftables
+    - lvm2
+    - mdadm
+    - e2fsprogs
+    - xfsprogs
+    - btrfs-progs
+    - cryptsetup
+    - audit
+    - rsyslog
+    - logrotate
+    - sudo
+    - vim
+    - tmux
+    - curl
+    - wget
+    - net-tools
+    - iproute2
+    - tcpdump
+    - htop
+    - sysstat
+  exclude:
+    - gui-desktop-stack
+    - office-suite
+    - print-subsystem
+    - bluetooth-stack
+    - compiler-toolchain      # separate devtools role if needed
+
+services:
+  enable:
+    - sshd
+    - chronyd
+    - nftables
+    - pulsar-update-agent
+    - auditd
+    - rsyslog
+  disable:
+    - bluetooth
+    - avahi-daemon
+    - cups
+    - ModemManager
+    - NetworkManager          # use systemd-networkd on servers
+  enable_conditional:
+    - systemd-networkd
+
+kernel:
+  family: lts
+  config_overlay: hardware/x86_64/kernel.config
+  modules:
+    - dm-crypt
+    - dm-multipath
+    - nvme-core
+    - virtio_blk
+    - virtio_net
+    - xfs
+    - btrfs
+  cmdline_extra: "quiet systemd.show_status=1 audit=1"
+
+features:
+  - long-term-support         # LTS channel lifecycle
+  - storage-role-ready        # pre-configured for storage role activation
+  - database-role-ready       # pre-configured for database role activation
+  - virtualization-role-ready # KVM/libvirt role activation
+  - enterprise-auth-ready     # SSSD/PAM prepared for AD/LDAP
+  - offline-repo-support      # air-gapped update capability
+
+outputs:
+  - iso                       # bootable installer ISO
+  - qcow2                     # virtual machine image
+  - ova                       # VMware OVA
+
+firstboot:
+  enabled: true
+  seed_sources:
+    - local-file              # /boot/firstboot.yaml for bare metal
+    - usb                     # USB seed for air-gapped deployments
+    - cloud-metadata          # for cloud instances
+    - api-pull                # Pulsar provisioning API
+    - manufacturing-preset    # OEM factory preset
+  tasks:
+    - hostname
+    - admin-user
+    - ssh-key
+    - timezone
+    - channel-config
+    - network-config
+    - storage-config
+    - disk-expand
+    - telemetry-opt
+    - role-activation
+    - enterprise-auth-config
+
+security:
+  secure_boot: optional
+  disk_encryption: supported
+  hardening_profile: server-baseline
+  package_signing: required
+  image_signing: required
+  sbom: true
+  audit_logging: enabled
+  selinux_or_apparmor: apparmor   # confine services
+
+update:
+  strategy: curated-package
+  maintenance_window: supported   # configurable via pulsar channel
+  snapshot_rollback: optional     # LVM/Btrfs snapshot before update
+  offline_cache: supported
+  health_check_timeout_sec: 180
+  auto_rollback_on_failure: false  # manual rollback decision for mutable

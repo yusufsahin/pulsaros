@@ -1,0 +1,119 @@
+# PulsarOS Studio — x86_64 GNOME Developer Desktop Profile Manifest
+# Schema: ../../sdk/schemas/image-manifest.schema.json
+# Edition: studio
+# Target: Developer workstations, technical desktops, corporate workstations
+
+name: studio-gnome-x86_64
+version: "26.10"
+base: core
+profile: studio
+arch: x86_64
+channel: stable
+
+filesystem:
+  mode: mutable
+  # Hybrid atomic variant planned for future phase (see ADR-003)
+  partitions:
+    boot: 512M
+    boot_efi: 256M
+    root: 30G
+    home: 50G
+    swap: auto    # 2x RAM up to 16G
+
+packages:
+  include:
+    - pulsar-update-agent
+    - pulsar-firstboot
+    - pulsar-installer         # GUI installer
+    - gui-desktop-stack        # GNOME and core desktop
+    - browser                  # Firefox ESR or equivalent
+    - flatpak
+    - developer-tools-base     # git, curl, make, gcc, python3, etc.
+    - vscode                   # or code-oss
+    - docker-or-podman
+    - bash-completion
+    - fonts-noto
+    - fonts-fira-code
+    - pipewire
+    - wireplumber
+    - network-manager
+    - bluez
+    - cups                     # printing support for desktop
+    - fwupd                    # firmware update daemon
+    - gnome-software
+    - gnome-keyring
+  exclude: []
+
+services:
+  enable:
+    - NetworkManager
+    - bluetooth
+    - cups
+    - pulsar-update-agent
+    - fwupd
+    - gdm                      # GNOME Display Manager
+    - flatpak-system-helper
+  disable:
+    - avahi-daemon             # privacy: disable by default
+
+kernel:
+  family: mainline             # latest features for hardware enablement
+  config_overlay: hardware/x86_64/kernel-desktop.config
+  modules:
+    - v4l2
+    - uvcvideo                 # webcam
+    - bluetooth
+    - btusb
+    - snd-hda-intel
+    - nvidia                   # loaded conditionally by hardware overlay
+    - amdgpu
+    - i915
+  cmdline_extra: "quiet splash"
+
+features:
+  - desktop-installer          # GUI graphical installer
+  - developer-mode             # enables privileged developer flags
+  - app-sandboxing             # Flatpak + AppArmor integration
+  - hardware-enablement        # broad driver support
+  - firmware-updates           # fwupd integration
+  - screen-recording-optional  # OBS or built-in screen capture
+  - enterprise-auth-ready      # SSSD for AD/LDAP login
+
+outputs:
+  - iso                        # live + install ISO
+  - qcow2                      # virtual machine for testing
+
+firstboot:
+  enabled: true
+  seed_sources:
+    - local-file
+    - usb
+    - cloud-metadata           # for dev VMs in cloud
+  tasks:
+    - locale
+    - timezone
+    - keyboard-layout
+    - admin-user
+    - hostname
+    - channel-config
+    - disk-expand
+    - telemetry-opt
+    - enterprise-auth-config
+    - developer-mode-prompt
+
+security:
+  secure_boot: optional
+  disk_encryption: supported
+  hardening_profile: workstation-baseline
+  package_signing: required
+  image_signing: required
+  sbom: true
+  selinux_or_apparmor: apparmor
+
+update:
+  strategy: curated-package
+  maintenance_window: optional     # user-configurable in GNOME Settings
+  snapshot_rollback: optional
+  flatpak_update_policy: separate  # Flatpak apps update independently
+  health_check_timeout_sec: 120
+  auto_rollback_on_failure: false

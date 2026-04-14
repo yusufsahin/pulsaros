@@ -1,0 +1,117 @@
+# PulsarOS Edge — ARM64 Raspberry Pi Profile Manifest
+# Schema: ../../sdk/schemas/image-manifest.schema.json
+# Edition: edge
+# Target: IoT devices, gateways, kiosks, ARM boards, industrial edge
+
+name: edge-rpi-arm64
+version: "26.10"
+base: core
+profile: edge
+arch: arm64
+channel: stable
+
+filesystem:
+  mode: immutable
+  # A/B partition layout for atomic updates
+  layout: ab-rootfs
+  # Read-only root, writable /var and /etc via overlay
+  overlay:
+    writable:
+      - /var
+      - /etc
+      - /home
+
+packages:
+  include:
+    - pulsar-update-agent
+    - pulsar-firstboot
+    - pulsar-recovery-tools
+    - openssh-server
+    - network-manager
+    - chrony
+    - nftables
+    - systemd
+    - util-linux
+    - e2fsprogs
+    - dosfstools
+  exclude:
+    - compiler-toolchain
+    - gui-desktop-stack
+    - office-suite
+    - print-subsystem
+    - bluetooth-stack     # disabled unless feature flag set
+    - avahi-daemon
+
+services:
+  enable:
+    - sshd
+    - NetworkManager
+    - chronyd
+    - pulsar-update-agent
+    - pulsar-firstboot
+    - nftables
+    - watchdog
+  disable:
+    - bluetooth
+    - avahi-daemon
+    - cups
+    - ModemManager
+
+kernel:
+  family: lts
+  config_overlay: hardware/rpi/kernel.config
+  modules:
+    - i2c-dev
+    - spi-dev
+    - overlay
+    - bcm2835-v4l2    # Raspberry Pi camera
+    - w1-gpio
+    - w1-therm
+  cmdline_extra: "quiet splash=0 systemd.show_status=1"
+
+hardware:
+  platform: rpi
+  dtb_overlays:
+    - i2c-arm
+    - spi0
+  gpu_memory_mb: 16    # minimal GPU memory for headless
+
+features:
+  - rollback            # A/B atomic rollback
+  - watchdog            # hardware watchdog integration
+  - ota-ready           # staged OTA update support
+  - health-check        # post-update health verification before commit
+  - kiosk-shell-optional  # opt-in kiosk lockdown shell
+
+outputs:
+  - raw                 # raw disk image (dd to SD card)
+  - recovery-image      # factory reset image
+
+firstboot:
+  enabled: true
+  seed_sources:
+    - usb              # seed from /boot/seed.yaml on USB
+    - local-file       # seed from /boot/firstboot.yaml
+  tasks:
+    - hostname
+    - admin-user
+    - ssh-key
+    - timezone
+    - channel-config
+    - disk-expand
+    - telemetry-opt
+    - role-activation
+
+security:
+  secure_boot: false    # depends on platform support
+  disk_encryption: optional
+  hardening_profile: edge-baseline
+  package_signing: required
+  image_signing: required
+  sbom: true
+
+update:
+  strategy: staged-ab
+  health_check_timeout_sec: 120
+  auto_rollback_on_failure: true
+  maintenance_window: none   # edge devices update outside windows

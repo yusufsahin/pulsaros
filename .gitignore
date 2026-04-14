@@ -1,0 +1,47 @@
+# Build outputs
+dist/
+out/
+*.iso
+*.raw
+*.qcow2
+*.ova
+*.img
+*.vmdk
+
+# Signing keys (never commit private keys)
+repos/keys/*.key
+repos/keys/*.pem
+repos/keys/*.p12
+repos/keys/*.gpg
+!repos/keys/*.pub
+!repos/keys/*.asc
+
+# Artifacts
+artifacts/
+*.sbom.json
+*.sig
+*.asc
+
+# Temp and cache
+.cache/
+tmp/
+*.tmp
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/settings.json
+.idea/
+*.swp
+*~
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Node (if tooling uses JS)
+node_modules/

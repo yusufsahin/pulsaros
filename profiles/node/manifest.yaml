@@ -1,0 +1,138 @@
+# PulsarOS Node — x86_64 Generic Kubernetes Node Profile Manifest
+# Schema: ../../sdk/schemas/image-manifest.schema.json
+# Edition: node
+# Target: Kubernetes nodes, container hosts, CI runner hosts, edge compute hosts
+
+name: node-generic-x86_64
+version: "26.10"
+base: core
+profile: node
+arch: x86_64
+channel: stable
+
+filesystem:
+  mode: immutable
+  layout: ab-rootfs
+  overlay:
+    writable:
+      - /var
+      - /etc
+      - /run
+
+packages:
+  include:
+    - pulsar-update-agent
+    - pulsar-firstboot
+    - pulsar-recovery-tools
+    - openssh-server
+    - container-runtime       # e.g. containerd
+    - kubelet
+    - kubeadm
+    - kubectl
+    - cni-plugins
+    - nftables
+    - chrony
+    - systemd
+    - util-linux
+    - lvm2
+    - e2fsprogs
+    - xfsprogs
+    - cryptsetup
+  exclude:
+    - gui-desktop-stack
+    - office-suite
+    - print-subsystem
+    - avahi-daemon
+    - compiler-toolchain
+
+services:
+  enable:
+    - sshd
+    - containerd
+    - kubelet
+    - chronyd
+    - pulsar-update-agent
+    - pulsar-firstboot
+    - nftables
+  disable:
+    - bluetooth
+    - avahi-daemon
+    - cups
+    - ModemManager
+
+kernel:
+  family: lts
+  config_overlay: hardware/x86_64/kernel.config
+  modules:
+    - overlay
+    - br_netfilter
+    - ip_vs
+    - ip_vs_rr
+    - ip_vs_wrr
+    - ip_vs_sh
+    - nf_conntrack
+    - vxlan
+    - xt_mark
+  cmdline_extra: "quiet systemd.show_status=1 cgroup_memory=1 cgroup_enable=memory"
+  sysctl_overlay:
+    net.bridge.bridge-nf-call-ip6tables: 1
+    net.bridge.bridge-nf-call-iptables: 1
+    net.ipv4.ip_forward: 1
+    fs.inotify.max_user_watches: 524288
+    vm.max_map_count: 262144
+
+hardware:
+  platform: generic
+  firmware: uefi
+  boot_loader: systemd-boot
+
+features:
+  - rollback                  # A/B atomic rollback
+  - node-reprovision          # wipe and re-join cluster cleanly
+  - declarative-bootstrap     # cloud-init / ignition compatible first-boot
+  - health-check              # kubelet-aware health probe before update commit
+  - zero-downtime-drain       # cordon + drain before update, uncordon after
+
+outputs:
+  - qcow2                     # KVM/QEMU virtual machine image
+  - raw                       # bare metal or custom hypervisor
+  - bootc                     # OCI image for bootc/image-based deployments
+
+firstboot:
+  enabled: true
+  seed_sources:
+    - cloud-metadata           # AWS/GCP/Azure/OpenStack IMDS
+    - api-pull                 # Pulsar provisioning API
+    - local-file               # /boot/firstboot.yaml for bare metal
+    - ignition                 # Coreos-compatible ignition config
+  tasks:
+    - hostname
+    - admin-user
+    - ssh-key
+    - timezone
+    - channel-config
+    - disk-expand
+    - telemetry-opt
+    - role-activation
+    - node-labels              # Kubernetes node labels from seed
+
+security:
+  secure_boot: optional
+  disk_encryption: optional
+  hardening_profile: node-baseline
+  package_signing: required
+  image_signing: required
+  sbom: true
+  host_minimization: true      # strip all non-essential binaries
+
+update:
+  strategy: staged-ab
+  pre_update_hooks:
+    - kubectl-cordon
+    - kubectl-drain
+  post_update_hooks:
+    - kubelet-health-check
+    - kubectl-uncordon
+  health_check_timeout_sec: 300
+  auto_rollback_on_failure: true
+  maintenance_window: optional

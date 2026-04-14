@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pulsaros.dev/schemas/role-manifest/v1",
+  "title": "PulsarOS Role Manifest",
+  "description": "Defines a system role that can be activated on a compatible PulsarOS edition. Roles are additive — they extend a base edition profile with targeted packages, service configuration, kernel tuning, and firewall rules.",
+  "type": "object",
+  "required": ["name", "version", "description", "edition_compatibility"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Unique role identifier. Used in 'pulsar role enable <name>'.",
+      "pattern": "^[a-z][a-z0-9-]+$",
+      "examples": ["database", "storage", "virtualization", "kiosk", "gateway", "devworkstation"]
+    },
+    "version": {
+      "type": "string",
+      "description": "Role manifest version.",
+      "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable description of the role's purpose."
+    },
+    "edition_compatibility": {
+      "type": "array",
+      "description": "Editions this role can be applied to.",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": ["edge", "node", "server", "studio"]
+      }
+    },
+    "profile_min_version": {
+      "type": "string",
+      "description": "Minimum PulsarOS version required to use this role.",
+      "pattern": "^[0-9]{2}\\.[0-9]{2}(-LTS)?$"
+    },
+    "packages": {
+      "type": "object",
+      "description": "Packages added or made optional when this role is activated.",
+      "additionalProperties": false,
+      "properties": {
+        "include": {
+          "type": "array",
+          "description": "Packages installed when the role is activated.",
+          "items": { "type": "string" }
+        },
+        "optional": {
+          "type": "array",
+          "description": "Packages offered as optional additions for this role.",
+          "items": { "type": "string" }
+        },
+        "exclude": {
+          "type": "array",
+          "description": "Packages removed when this role is activated (conflicts).",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "services": {
+      "type": "object",
+      "description": "Systemd units enabled or disabled when role is activated.",
+      "additionalProperties": false,
+      "properties": {
+        "enable": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "disable": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "sysctl": {
+      "type": "object",
+      "description": "sysctl key/value pairs applied when role is activated.",
+      "additionalProperties": {
+        "oneOf": [{ "type": "integer" }, { "type": "string" }]
+      }
+    },
+    "limits": {
+      "type": "object",
+      "description": "Per-user or per-service resource limits (maps to /etc/security/limits.d/).",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "nofile": { "type": "integer" },
+          "nproc": { "type": "integer" },
+          "memlock": { "type": "string" }
+        }
+      }
+    },
+    "firewall": {
+      "type": "object",
+      "description": "Firewall rules added when role is activated. Rules are additive.",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "type": "array",
+          "description": "Ports/protocols to allow. Format: '<port>/<proto>' or '<service>'.",
+          "items": { "type": "string" },
+          "examples": [["5432/tcp"], ["80/tcp", "443/tcp"]]
+        },
+        "deny": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "deny_others": {
+          "type": "boolean",
+          "description": "If true, reset firewall to deny-all before applying role rules.",
+          "default": false
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "description": "Storage configuration hints for this role.",
+      "additionalProperties": false,
+      "properties": {
+        "recommended_fs": {
+          "type": "string",
+          "enum": ["ext4", "xfs", "btrfs", "zfs"]
+        },
+        "data_dir_hint": {
+          "type": "string",
+          "description": "Suggested data directory path for this role."
+        }
+      }
+    },
+    "monitoring": {
+      "type": "object",
+      "description": "Monitoring exporter configuration for this role.",
+      "additionalProperties": false,
+      "properties": {
+        "exporters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "port"],
+            "properties": {
+              "name": { "type": "string" },
+              "port": { "type": "integer" },
+              "metrics_path": { "type": "string", "default": "/metrics" }
+            }
+          }
+        }
+      }
+    },
+    "firstboot_integration": {
+      "type": "object",
+      "description": "First-boot tasks this role contributes to the firstboot pipeline.",
+      "additionalProperties": false,
+      "properties": {
+        "tasks": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "seed_schema": {
+      "type": "object",
+      "description": "Schema for role-specific keys in the firstboot seed file. Values describe the type and usage of each key.",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string", "description": "Type descriptor (e.g. 'string', 'integer', 'boolean')" },
+          { "type": "array" }
+        ]
+      }
+    }
+  }
+}

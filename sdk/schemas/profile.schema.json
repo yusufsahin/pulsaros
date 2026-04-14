@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pulsaros.dev/schemas/profile/v1",
+  "title": "PulsarOS Edition Profile",
+  "description": "Defines the behavioral defaults, allowed overrides, and role compatibility for a PulsarOS edition profile. Image manifests reference profiles; this schema governs what a profile can declare.",
+  "type": "object",
+  "required": ["name", "edition", "version", "filesystem_mode", "allowed_arches", "allowed_channels"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Profile identifier. Must match the 'profile' field in image manifests.",
+      "enum": ["edge", "node", "server", "studio"]
+    },
+    "edition": {
+      "type": "string",
+      "description": "Human-readable edition name.",
+      "examples": ["PulsarOS Edge", "PulsarOS Node", "PulsarOS Server", "PulsarOS Studio"]
+    },
+    "version": {
+      "type": "string",
+      "description": "Profile schema version.",
+      "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+    },
+    "description": {
+      "type": "string",
+      "description": "Description of this edition profile and its intended use cases."
+    },
+    "filesystem_mode": {
+      "type": "string",
+      "description": "Default and enforced filesystem mode for this edition.",
+      "enum": ["mutable", "immutable", "hybrid"]
+    },
+    "filesystem_mode_overrideable": {
+      "type": "boolean",
+      "description": "Whether image manifests may override the filesystem mode.",
+      "default": false
+    },
+    "allowed_arches": {
+      "type": "array",
+      "description": "CPU architectures this profile supports.",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": ["x86_64", "arm64", "rpi"]
+      }
+    },
+    "allowed_channels": {
+      "type": "array",
+      "description": "Release channels this profile can target.",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": ["dev", "beta", "stable", "lts"]
+      }
+    },
+    "default_channel": {
+      "type": "string",
+      "description": "Default channel if not specified in image manifest.",
+      "enum": ["dev", "beta", "stable", "lts"]
+    },
+    "allowed_outputs": {
+      "type": "array",
+      "description": "Output formats allowed for this profile.",
+      "items": {
+        "type": "string",
+        "enum": ["iso", "raw", "qcow2", "ova", "cloud", "bootc", "recovery-image"]
+      }
+    },
+    "base_packages": {
+      "type": "object",
+      "description": "Packages that are always included or always excluded for this profile, regardless of image manifest.",
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "type": "array",
+          "description": "Packages always present. Image manifests cannot exclude these.",
+          "items": { "type": "string" }
+        },
+        "forbidden": {
+          "type": "array",
+          "description": "Packages never included. Image manifests cannot include these.",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "base_services": {
+      "type": "object",
+      "description": "Service defaults enforced by this profile.",
+      "additionalProperties": false,
+      "properties": {
+        "always_enabled": {
+          "type": "array",
+          "description": "Units always enabled. Image manifests cannot disable these.",
+          "items": { "type": "string" }
+        },
+        "always_disabled": {
+          "type": "array",
+          "description": "Units always disabled. Image manifests cannot enable these.",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "kernel_families": {
+      "type": "array",
+      "description": "Kernel families allowed for this profile.",
+      "items": {
+        "type": "string",
+        "enum": ["lts", "mainline", "rt", "custom"]
+      }
+    },
+    "compatible_roles": {
+      "type": "array",
+      "description": "Role names that can be activated on this edition.",
+      "items": { "type": "string" }
+    },
+    "security_defaults": {
+      "type": "object",
+      "description": "Security configuration defaults for this profile.",
+      "additionalProperties": false,
+      "properties": {
+        "hardening_profile": { "type": "string" },
+        "package_signing": {
+          "type": "string",
+          "enum": ["required", "optional"]
+        },
+        "image_signing": {
+          "type": "string",
+          "enum": ["required", "optional"]
+        },
+        "sbom": { "type": "boolean" },
+        "selinux_or_apparmor": {
+          "type": "string",
+          "enum": ["selinux", "apparmor", "none"]
+        }
+      }
+    },
+    "update_strategy": {
+      "type": "string",
+      "description": "Default and enforced update strategy for this edition.",
+      "enum": ["staged-ab", "curated-package", "atomic-image"]
+    },
+    "features_available": {
+      "type": "array",
+      "description": "Feature flags that can be used in image manifests targeting this profile.",
+      "items": { "type": "string" }
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Additional metadata for tooling and documentation.",
+      "additionalProperties": false,
+      "properties": {
+        "target_users": {
+          "type": "array",
+          "description": "Intended user personas for this edition.",
+          "items": { "type": "string" }
+        },
+        "use_cases": {
+          "type": "array",
+          "description": "Primary deployment use cases.",
+          "items": { "type": "string" }
+        },
+        "docs_url": {
+          "type": "string",
+          "description": "URL to edition-specific documentation."
+        }
+      }
+    }
+  }
+}
